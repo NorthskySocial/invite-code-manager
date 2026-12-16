@@ -1,6 +1,6 @@
 use crate::GET_ACCOUNT_INFOS;
 use crate::GET_INVITE_CODES;
-use crate::apis::InviteCodes;
+use crate::apis::{Code, InviteCodes};
 use crate::config::Config;
 use crate::error::AppError;
 use crate::user::InviteCodeAdmin;
@@ -22,25 +22,13 @@ struct AccountInfosResponse {
     infos: Vec<AccountInfo>,
 }
 
-#[tracing::instrument(skip(config, _invite_code_admin), fields(user_id = %_invite_code_admin.username
-))]
-#[utoipa::path(
-    get,
-    path = "/invite-codes",
-    responses(
-        (status = 200, description = "List of invite codes retrieved successfully", body = InviteCodes),
-        (status = 401, description = "Unauthorized"),
-        (status = 500, description = "Internal server error")
-    ),
-    security(
-        ("session_cookie" = [])
-    )
-)]
-pub async fn get_invite_codes_handler(
-    State(config): State<Config>,
-    _invite_code_admin: InviteCodeAdmin,
-) -> Result<impl IntoResponse, AppError> {
-    let client = reqwest::Client::new();
+/// Every invite code on the PDS, following the cursor until it runs out.
+///
+/// Shared with `/invite-codes/usage`, so both endpoints page the same way.
+pub(crate) async fn fetch_all_invite_codes(
+    client: &reqwest::Client,
+    config: &Config,
+) -> Result<Vec<Code>, AppError> {
     let mut all_codes = Vec::new();
     let mut cursor: Option<String> = None;
     let limit = 500;
@@ -83,6 +71,30 @@ pub async fn get_invite_codes_handler(
             break;
         }
     }
+
+    Ok(all_codes)
+}
+
+#[tracing::instrument(skip(config, _invite_code_admin), fields(user_id = %_invite_code_admin.username
+))]
+#[utoipa::path(
+    get,
+    path = "/invite-codes",
+    responses(
+        (status = 200, description = "List of invite codes retrieved successfully", body = InviteCodes),
+        (status = 401, description = "Unauthorized"),
+        (status = 500, description = "Internal server error")
+    ),
+    security(
+        ("session_cookie" = [])
+    )
+)]
+pub async fn get_invite_codes_handler(
+    State(config): State<Config>,
+    _invite_code_admin: InviteCodeAdmin,
+) -> Result<impl IntoResponse, AppError> {
+    let client = reqwest::Client::new();
+    let mut all_codes = fetch_all_invite_codes(&client, &config).await?;
 
     // Resolve handles for each account
     let mut account_dids: Vec<String> = all_codes

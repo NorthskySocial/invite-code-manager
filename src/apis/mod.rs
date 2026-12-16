@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 pub mod add_admin;
+pub mod code_usage;
 pub mod create_invite_codes;
 pub mod disable_invite_codes;
 pub mod generate_otp;
@@ -17,6 +18,7 @@ pub mod validate_otp;
 pub mod verify_otp;
 
 pub use add_admin::*;
+pub use code_usage::*;
 pub use create_invite_codes::*;
 pub use disable_invite_codes::*;
 pub use generate_otp::*;
