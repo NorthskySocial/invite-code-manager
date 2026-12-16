@@ -111,6 +111,28 @@ It authenticates through **Cloudflare Access** rather than the session cookie
 the browser-facing endpoints use, because a service calling on a schedule should
 not be holding an admin password.
 
+`GET /invite-codes/usage` lists every code on the PDS with whether it is
+disabled and which accounts redeemed it:
+
+```json
+{
+  "codes": [
+    {
+      "code": "your-pds-abc12-xyz34",
+      "available": 1,
+      "disabled": false,
+      "createdAt": "2026-08-19T00:00:00.000Z",
+      "uses": [{ "usedBy": "did:plc:...", "usedAt": "2026-08-19T01:00:00.000Z" }]
+    }
+  ]
+}
+```
+
+It is the machine-facing counterpart to `GET /invite-codes`, without the handles
+and email addresses that one adds. `available` is the PDS's own figure: the
+number of uses the code was created with, **not** the number left. A code is
+unused when `uses` is empty.
+
 ### Setting it up
 
 1. Put this service behind an Access application.
@@ -127,6 +149,10 @@ own: anything able to reach the origin directly could set it.
 
 Optionally narrow further with `CF_ACCESS_ALLOWED_SERVICE_TOKENS`, a
 comma-separated list of service token names.
+
+> The Access application must cover every machine-facing path, so scope it to
+> `/api/invite-codes/*`. A path outside it reaches this service without an
+> assertion and gets a 401, which looks the same as a missing token.
 
 > The endpoint refuses every request unless both `CF_ACCESS_TEAM_DOMAIN` and
 > `CF_ACCESS_AUD` are set. A half-configured auth path fails closed rather than

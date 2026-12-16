@@ -7,10 +7,10 @@ use axum::{
 use dotenvy::dotenv;
 use invite_code_manager::access::AccessConfig;
 use invite_code_manager::apis::{
-    add_admin_handler, create_invite_codes_handler, disable_invite_codes_handler,
-    generate_otp_handler, get_invite_codes_handler, healthcheck_handler, issue_invite_code_handler,
-    list_admins_handler, login_user, logout_user, remove_admin_handler,
-    revoke_invite_codes_handler, validate_otp_handler, verify_otp_handler,
+    add_admin_handler, code_usage_handler, create_invite_codes_handler,
+    disable_invite_codes_handler, generate_otp_handler, get_invite_codes_handler,
+    healthcheck_handler, issue_invite_code_handler, list_admins_handler, login_user, logout_user,
+    remove_admin_handler, revoke_invite_codes_handler, validate_otp_handler, verify_otp_handler,
 };
 use invite_code_manager::config::Config;
 use invite_code_manager::state::AppState;
@@ -44,6 +44,7 @@ use utoipa_swagger_ui::SwaggerUi;
         invite_code_manager::apis::get_invite_codes::get_invite_codes_handler,
         invite_code_manager::apis::disable_invite_codes::disable_invite_codes_handler,
         invite_code_manager::apis::revoke_invite_codes::revoke_invite_codes_handler,
+        invite_code_manager::apis::code_usage::code_usage_handler,
     ),
     components(
         schemas(
@@ -58,6 +59,9 @@ use utoipa_swagger_ui::SwaggerUi;
             invite_code_manager::apis::Code,
             invite_code_manager::apis::Use,
             invite_code_manager::apis::InviteCodes,
+            invite_code_manager::apis::code_usage::CodeUsage,
+            invite_code_manager::apis::code_usage::CodeUsageResponse,
+            invite_code_manager::apis::code_usage::Redemption,
             invite_code_manager::apis::add_admin::AddAdminRequest,
             invite_code_manager::apis::add_admin::AddAdminResponse,
             invite_code_manager::apis::list_admins::ListAdminsResponse,
@@ -264,6 +268,9 @@ async fn main() {
         // than the browser session, exactly as /invite-codes/issue is to
         // /create-invite-codes.
         .route("/invite-codes/disable", post(revoke_invite_codes_handler))
+        // Machine-facing and read-only: GET /invite-codes without the handles
+        // and email addresses.
+        .route("/invite-codes/usage", get(code_usage_handler))
         .with_state(app_state)
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()));
 
